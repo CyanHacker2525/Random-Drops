@@ -4,9 +4,11 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -28,6 +30,23 @@ public class DropRandomizer implements ModInitializer {
 		return allItems;
 	}
 
+	private static Random randomFor(long worldSeed, String key) {
+		// Same world + same key = same random numbers.
+		return new Random(worldSeed * 31L + key.hashCode());
+	}
+
+	/** Turns a drop into a random item, fixed per world. Used by the armor stand mixin too. */
+	public static ItemStack randomize(Level level, String tableKey, ItemStack old) {
+		if (old.isEmpty()) {
+			return old;
+		}
+		long worldSeed = level instanceof ServerLevel serverLevel ? serverLevel.getSeed() : 0L;
+		String original = BuiltInRegistries.ITEM.getKey(old.getItem()).toString();
+		List<Item> items = items();
+		Random random = randomFor(worldSeed, tableKey + "|" + original);
+		return new ItemStack(items.get(random.nextInt(items.size())), old.getCount());
+	}
+
 	@Override
 	public void onInitialize() {
 		LootTableEvents.MODIFY_DROPS.register((entry, context, drops) -> {
@@ -44,16 +63,15 @@ public class DropRandomizer implements ModInitializer {
 			long worldSeed = context.getLevel().getSeed();
 			List<Item> items = items();
 
+			// Blocks that drop nothing (like grass) give one random item instead.
+			if (drops.isEmpty() && path.startsWith("blocks/")) {
+				Random empty = randomFor(worldSeed, id + "|empty");
+				drops.add(new ItemStack(items.get(empty.nextInt(items.size()))));
+				return;
+			}
+
 			for (int i = 0; i < drops.size(); i++) {
-				ItemStack old = drops.get(i);
-				if (old.isEmpty()) {
-					continue;
-				}
-				String original = BuiltInRegistries.ITEM.getKey(old.getItem()).toString();
-				// Same world + same table + same original item = same new item.
-				Random random = new Random(worldSeed * 31L + (id + "|" + original).hashCode());
-				Item drop = items.get(random.nextInt(items.size()));
-				drops.set(i, new ItemStack(drop, old.getCount()));
+				drops.set(i, randomize(context.getLevel(), id, drops.get(i)));
 			}
 		});
 		LOGGER.info("Drop randomizer loaded");
