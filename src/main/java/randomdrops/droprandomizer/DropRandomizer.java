@@ -9,7 +9,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
-import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,7 +41,6 @@ public class DropRandomizer implements ModInitializer {
 
 			return LootTable.lootTable()
 					.withPool(LootPool.lootPool()
-							.setRolls(ConstantValue.exactly(1))
 							.add(LootItem.lootTableItem(drop)))
 					.build();
 		});
