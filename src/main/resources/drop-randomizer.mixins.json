@@ -1,9 +1,8 @@
 {
 	"required": true,
 	"package": "randomdrops.droprandomizer.mixin",
-	"compatibilityLevel": "JAVA_25",
+	"compatibilityLevel": "JAVA_21",
 	"mixins": [
-		"ExampleMixin",
 		"ArmorStandMixin"
 	],
 	"injectors": {
