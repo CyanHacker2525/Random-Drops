@@ -1,5 +1,7 @@
 package randomdrops.droprandomizer.mixin;
 
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -17,8 +19,11 @@ public abstract class ArmorStandMixin extends LivingEntity {
 	}
 
 	@ModifyArg(
-			method = "brokenByPlayer",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;popResource")
+			method = "brokenByPlayer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;)V",
+			at = @At(
+					value = "INVOKE",
+					target = "Lnet/minecraft/world/level/block/Block;popResource(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;)V"
+			)
 	)
 	private ItemStack randomizeArmorStandDrop(ItemStack original) {
 		return DropRandomizer.randomize(this.level(), "minecraft:entities/armor_stand", original);
