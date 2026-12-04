@@ -5,10 +5,8 @@ import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.storage.loot.LootPool;
-import net.minecraft.world.level.storage.loot.LootTable;
-import net.minecraft.world.level.storage.loot.entries.LootItem;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -19,30 +17,44 @@ public class DropRandomizer implements ModInitializer {
 	public static final String MOD_ID = "drop-randomizer";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-	// Change this number to get a different (but still fixed) set of drops.
-	private static final long SEED = 123456789L;
+	private static List<Item> allItems;
+
+	private static List<Item> items() {
+		if (allItems == null) {
+			allItems = BuiltInRegistries.ITEM.stream()
+					.filter(i -> i != Items.AIR)
+					.toList();
+		}
+		return allItems;
+	}
 
 	@Override
 	public void onInitialize() {
-		LootTableEvents.REPLACE.register((key, original, source, registries) -> {
-			String id = key.identifier().toString();
-			String path = key.identifier().getPath();
+		LootTableEvents.MODIFY_DROPS.register((entry, context, drops) -> {
+			var key = entry.unwrapKey();
+			if (key.isEmpty()) {
+				return;
+			}
+			String id = key.get().identifier().toString();
+			String path = key.get().identifier().getPath();
 			if (!path.startsWith("blocks/") && !path.startsWith("entities/")) {
-				return null; // null means "leave this table alone"
+				return;
 			}
 
-			List<Item> items = BuiltInRegistries.ITEM.stream()
-					.filter(i -> i != Items.AIR)
-					.toList();
+			long worldSeed = context.getLevel().getSeed();
+			List<Item> items = items();
 
-			// Same table name + same seed always gives the same item.
-			Random random = new Random(SEED ^ id.hashCode());
-			Item drop = items.get(random.nextInt(items.size()));
-
-			return LootTable.lootTable()
-					.withPool(LootPool.lootPool()
-							.add(LootItem.lootTableItem(drop)))
-					.build();
+			for (int i = 0; i < drops.size(); i++) {
+				ItemStack old = drops.get(i);
+				if (old.isEmpty()) {
+					continue;
+				}
+				String original = BuiltInRegistries.ITEM.getKey(old.getItem()).toString();
+				// Same world + same table + same original item = same new item.
+				Random random = new Random(worldSeed * 31L + (id + "|" + original).hashCode());
+				Item drop = items.get(random.nextInt(items.size()));
+				drops.set(i, new ItemStack(drop, old.getCount()));
+			}
 		});
 		LOGGER.info("Drop randomizer loaded");
 	}
